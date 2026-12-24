@@ -38,3 +38,60 @@ try {
 } 
   
 console.log(JSON.stringify([estudar, pao]))
+
+async function atualizar(id, dadosParciais) {
+  await delay(300)
+
+  const tasks = getAll()
+  const index = tasks.findIndex((task) => task.id === id)
+
+  if (index === -1) {
+    throw new Error('Tarefa não encontrada.')
+  }
+
+  const atual = tasks[index]
+
+  const vaiConcluir =
+    dadosParciais.status === 'concluida' &&
+    atual.status !== 'concluida'
+
+  const vaiReabrir =
+    dadosParciais.status === 'pendente' &&
+    atual.status === 'concluida'
+
+  const atualizada = {
+    ...atual,
+    ...dadosParciais,
+    atualizadoEm: new Date().toISOString(),
+    concluidoEm: vaiConcluir
+      ? new Date().toISOString()
+      : vaiReabrir
+        ? null
+        : atual.concluidoEm,
+  }
+
+  const proximas = [...tasks]
+  proximas[index] = atualizada
+
+  writeCollection(COLECAO, proximas)
+
+  return atualizada
+}
+
+async function remover(id) {
+  await delay(300)
+
+  const tasks = getAll()
+
+  writeCollection(
+    COLECAO,
+    tasks.filter((task) => task.id !== id),
+  )
+}
+
+const taskService = {
+  listarPorUsuario,
+  criar,
+  atualizar,
+  remover,
+}

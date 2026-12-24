@@ -1,22 +1,28 @@
-import { delay, generateId, readCollection, writeCollection } from './mockStorage' 
+import { requisicao } from './httpClient' 
   
- const COLECAO = 'tasks'
+const LIMITE = 200 
   
-+async function criar(dados) { 
-  await delay(400) 
-  const agora = new Date().toISOString() 
-  const novaTask = { 
-    ...dados, 
-   id: generateId('task'), 
-    status: 'pendente', 
-    criadoEm: agora, 
-    atualizadoEm: agora, 
-    concluidoEm: null, 
+async function listar(filtros = {}) { 
+  return requisicao('/tasks', { consulta: { ...filtros, limit: LIMITE } }) 
 } 
-  writeCollection(COLECAO, [novaTask, ...getAll()]) 
-  return novaTask 
+  
+async function criar(dados) { 
+  return requisicao('/tasks', { metodo: 'POST', corpo: dados }) 
 } 
- const taskService = { 
-   listarPorUsuario, 
+  
+async function atualizar(id, dadosParciais) { 
+  return requisicao(`/tasks/${id}`, { metodo: 'PATCH', corpo: dadosParciais }) 
+} 
+  
+async function remover(id) { 
+  await requisicao(`/tasks/${id}`, { metodo: 'DELETE' }) 
+} 
+  
+const taskService = { 
+  listar, 
   criar, 
- }
+  atualizar, 
+  remover, 
+} 
+  
+export { taskService } 

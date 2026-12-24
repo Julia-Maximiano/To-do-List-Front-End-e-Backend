@@ -1,7 +1,9 @@
+
 import { createContext, useContext, useEffect, useState } from 'react'
 
-import { obterSessao, salvarSessao, limparSessao } from '../services/authStorage'
+import { registrarAoSessaoInvalida } from '../services/httpClient'
 import { usuarioService } from '../services/usuarioService'
+import { lerToken, persistirToken } from '../services/authStorage'
 
 const AuthContext = createContext(null)
 
@@ -10,48 +12,85 @@ function AuthProvider({ children }) {
   const [carregando, setCarregando] = useState(true)
 
   useEffect(() => {
-    setUsuario(obterSessao())
-    setCarregando(false)
-  }, [])
+    let cancelado = false
 
-  async function login(email, senha) {
-    const usuarioAutenticado = await usuarioService.entrar(email, senha)
+    registrarAoSessaoInvalida(() => {
+      persistirToken(null)
+      setUsuario(null)
+    })
 
-    salvarSessao(usuarioAutenticado)
-    setUsuario(usuarioAutenticado)
+    async function hidratar() {
+      if (!lerToken()) {
+        setCarregando(false)
+        return
+      }
 
-    return usuarioAutenticado
-  }
+      try {
+        const conta = await usuarioService.buscarContaAtual()
 
-  async function cadastrar(dados) {
-    const novoUsuario = await usuarioService.criar(dados)
-    const usuarioAutenticado = {
-      id: novoUsuario.id,
-      nome: novoUsuario.nome,
-      email: novoUsuario.email,
+        if (!cancelado) {
+          setUsuario(conta)
+        }
+      } catch {
+        if (!cancelado) {
+          setUsuario(null)
+          persistirToken(null)
+        }
+      } finally {
+        if (!cancelado) {
+          setCarregando(false)
+        }
+      }
     }
 
-    salvarSessao(usuarioAutenticado)
-    setUsuario(usuarioAutenticado)
+    hidratar()
 
-    return usuarioAutenticado
+    return () => {
+      cancelado = true
+    }
+  }, [])
+
+  function abrirSessao(sessao) {
+    persistirToken(sessao.accessToken)
+    setUsuario(sessao.usuario)
+
+    return sessao.usuario
+  }
+
+  async function login(email, senha) {
+    const sessao = await usuarioService.verificarCredenciais(
+      email,
+      senha
+    )
+
+    if (!sessao) {
+      return null
+    }
+
+    return abrirSessao(sessao)
   }
 
   function logout() {
-    limparSessao()
     setUsuario(null)
+    persistirToken(null)
+  }
+
+  async function cadastrar(dados) {
+    const sessao = await usuarioService.criar(dados)
+
+    return abrirSessao(sessao)
+  }
+
+  const valor = {
+    usuario,
+    carregando,
+    login,
+    cadastrar,
+    logout,
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        usuario,
-        carregando,
-        login,
-        cadastrar,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={valor}>
       {children}
     </AuthContext.Provider>
   )

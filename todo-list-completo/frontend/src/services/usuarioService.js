@@ -1,65 +1,28 @@
-import { esperar, gerarId, ler, salvar } from './mockStorage'
-
-const CHAVE = 'usuarios'
-
-const USUARIO_DEMO = {
-  id: 'usuario-demo',
-  nome: 'Usuário Demo',
-  email: 'demo@todolist.com',
-  senha: 'demo123',
-}
-
-function listar() {
-  return ler(CHAVE, [USUARIO_DEMO])
-}
-
-async function criar(dados) {
-  await esperar()
-
-  const usuarios = listar()
-  const emailExiste = usuarios.some(
-    (usuario) => usuario.email.toLowerCase() === dados.email.toLowerCase(),
-  )
-
-  if (emailExiste) {
-    throw new Error('Já existe uma conta com este e-mail.')
-  }
-
-  const novoUsuario = {
-    id: gerarId(),
-    nome: dados.nome.trim(),
-    email: dados.email.trim().toLowerCase(),
-    senha: dados.senha,
-  }
-
-  salvar(CHAVE, [...usuarios, novoUsuario])
-
-  return novoUsuario
-}
-
-async function entrar(email, senha) {
-  await esperar()
-
-  const usuario = listar().find(
-    (item) =>
-      item.email.toLowerCase() === email.trim().toLowerCase() &&
-      item.senha === senha,
-  )
-
-  if (!usuario) {
-    throw new Error('E-mail ou senha incorretos.')
-  }
-
-  return {
-    id: usuario.id,
-    nome: usuario.nome,
-    email: usuario.email,
-  }
-}
-
-const usuarioService = {
-  criar,
-  entrar,
-}
-
-export { usuarioService }
+import { ErroHttp, requisicao } from './httpClient' 
+  
+async function verificarCredenciais(email, senha) { 
+  try { 
+    return await requisicao('/usuarios/login', { metodo: 'POST', corpo: { email, senha } }) 
+  } catch (erro) { 
+    if (erro instanceof ErroHttp && erro.status === 401) { 
+      return null 
+    } 
+    throw erro 
+  } 
+} 
+  
+async function criar({ nome, email, senha }) { 
+  return requisicao('/usuarios', { metodo: 'POST', corpo: { nome, email, senha } }) 
+} 
+  
+async function buscarContaAtual() { 
+  return requisicao('/usuarios/eu') 
+} 
+  
+const usuarioService = { 
+  verificarCredenciais, 
+  criar, 
+  buscarContaAtual, 
+} 
+  
+export { usuarioService } 
